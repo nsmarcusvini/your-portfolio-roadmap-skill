@@ -1,0 +1,328 @@
+---
+// Private admin for the studies progress. DEV ONLY: astro.config.mjs injects this
+// route just for `astro dev`, so it is not in the production build at all.
+// Writes go straight to Supabase and are gated by RLS (private.is_owner()), not by
+// this page: anyone who opened it without the owner's session could not save anything.
+import '@fontsource-variable/manrope/wght.css';
+import '../styles/global.css';
+import { roadmap, projects, certs, skills } from '../data/studies';
+
+const plan = JSON.stringify({ roadmap, projects, certs, skills }).replace(/</g, '\\u003c');
+---
+
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Admin · estudos</title>
+  </head>
+  <body>
+    <main class="adm">
+      <header class="adm__head">
+        <h1>Admin · estudos</h1>
+        <div class="adm__right" id="bar" hidden>
+          <span id="who" class="muted"></span>
+          <button type="button" id="publish" hidden>Publicar site</button>
+          <button type="button" id="logout">Sair</button>
+        </div>
+      </header>
+      <p id="msg" class="msg" role="status" aria-live="polite"></p>
+
+      <section id="login" hidden>
+        <p class="muted">Entre com o e-mail do dono. O link chega por e-mail.</p>
+        <form id="loginForm" class="row">
+          <input type="email" id="email" required autocomplete="email" placeholder="e-mail" />
+          <button type="submit">Enviar link</button>
+        </form>
+      </section>
+
+      <div id="app" hidden>
+        <nav class="tabs" id="tabs"></nav>
+        <section id="tab-topics"></section>
+        <section id="tab-projects" hidden></section>
+        <section id="tab-certs" hidden></section>
+        <section id="tab-skills" hidden></section>
+        <section id="tab-log" hidden></section>
+      </div>
+    </main>
+    <script type="application/json" id="plan" set:html={plan} />
+  </body>
+</html>
+
+<script>
+  import { createClient } from '@supabase/supabase-js';
+
+  type T = { en: string; pt: string };
+  type Plan = {
+    roadmap: { id: number; title: T; modules: { id: string; title: T; optional?: boolean; topics: { id: string; title: T }[] }[] }[];
+    projects: { id: string; phase: number; optional?: boolean; name: T; deliverables: { id: string; title: T }[] }[];
+    certs: { id: string; name: string; code: string }[];
+    skills: { id: string; name: T; start: number; target: number }[];
+  };
+  const plan: Plan = JSON.parse(document.getElementById('plan')!.textContent!);
+
+  const url = import.meta.env.PUBLIC_SUPABASE_URL;
+  const key = import.meta.env.PUBLIC_SUPABASE_ANON_KEY;
+  const hook = import.meta.env.PUBLIC_VERCEL_DEPLOY_HOOK;
+
+  const $ = (id: string) => document.getElementById(id)!;
+  const say = (text: string, bad = false) => {
+    $('msg').textContent = text;
+    $('msg').classList.toggle('bad', bad);
+  };
+  type Kid = Node | string | null | false | undefined;
+  function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, any> = {}, ...kids: Kid[]) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+      else if (k === 'class') el.className = v;
+      else if (v === true) el.setAttribute(k, '');
+      else if (v !== false && v != null) el.setAttribute(k, String(v));
+    }
+    for (const c of kids) if (c) el.append(c);
+    return el;
+  }
+
+  if (!url || !key) {
+    say('Faltam PUBLIC_SUPABASE_URL e PUBLIC_SUPABASE_ANON_KEY no .env.', true);
+    throw new Error('missing env');
+  }
+  const sb = createClient(url, key);
+
+  // ---- state -------------------------------------------------------------
+  const topics = new Map<string, string>();
+  const delivs = new Set<string>();
+  const projs = new Map<string, { status: string | null; url: string | null }>();
+  const certRows = new Map<string, { status: string; exam_date: string | null; credential_url: string | null }>();
+  const skillNow = new Map<string, number>();
+  let log: any[] = [];
+
+  const must = (r: { error: { message: string } | null }, what: string) => {
+    if (r.error) {
+      say(`${what}: ${r.error.message}`, true);
+      throw new Error(r.error.message);
+    }
+  };
+  const saved = (what: string) => say(`${what} salvo. ` + (hook ? 'Clique em "Publicar site" para o site público refletir.' : 'O site público reflete no próximo deploy: faça um redeploy na Vercel.'));
+
+  async function load() {
+    const q = (t: string) => sb.from(t).select('*');
+    const [a, b, c, d, e, f] = await Promise.all([
+      q('topic_progress'), q('cert_progress'), q('project_progress'), q('deliverable_progress'), q('skill_current'),
+      sb.from('study_log').select('*').order('logged_on', { ascending: false }).order('id', { ascending: false }),
+    ]);
+    [a, b, c, d, e, f].forEach((r) => must(r as any, 'Carregar'));
+    topics.clear(); delivs.clear(); projs.clear(); certRows.clear(); skillNow.clear();
+    a.data!.forEach((r) => topics.set(r.topic_id, r.status));
+    b.data!.forEach((r) => certRows.set(r.cert_id, r));
+    c.data!.forEach((r) => projs.set(r.project_id, { status: r.status, url: r.url }));
+    d.data!.filter((r) => r.done).forEach((r) => delivs.add(`${r.project_id}/${r.deliverable_id}`));
+    e.data!.forEach((r) => skillNow.set(r.skill_id, r.level));
+    log = f.data!;
+  }
+
+  // ---- topics ------------------------------------------------------------
+  const TS: [string, string][] = [['planned', 'Planejado'], ['active', 'Estudando'], ['done', 'Concluído']];
+  async function setTopic(id: string, status: string) {
+    const r = status === 'planned' ? await sb.from('topic_progress').delete().eq('topic_id', id) : await sb.from('topic_progress').upsert({ topic_id: id, status });
+    must(r, 'Tópico');
+    status === 'planned' ? topics.delete(id) : topics.set(id, status);
+    saved('Tópico');
+  }
+  function renderTopics() {
+    const root = $('tab-topics');
+    root.replaceChildren();
+    for (const ph of plan.roadmap) {
+      root.append(h('h2', {}, `Fase ${ph.id} · ${ph.title.pt}`));
+      for (const m of ph.modules) {
+        const count = h('span', { class: 'muted' });
+        const upd = () => (count.textContent = `${m.topics.filter((t) => topics.get(t.id) === 'done').length}/${m.topics.length}`);
+        upd();
+        const body = h('div', { class: 'list' });
+        for (const t of m.topics) {
+          const seg = h('div', { class: 'seg', role: 'group', 'aria-label': t.title.pt });
+          const paint = () => seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.s === (topics.get(t.id) ?? 'planned')));
+          for (const [s, label] of TS)
+            seg.append(h('button', { type: 'button', 'data-s': s, onclick: async () => { await setTopic(t.id, s); paint(); upd(); } }, label));
+          paint();
+          body.append(h('div', { class: 'item' }, h('span', {}, t.title.pt), seg));
+        }
+        root.append(h('details', {}, h('summary', {}, m.title.pt + (m.optional ? ' (opcional)' : ''), ' ', count), body));
+      }
+    }
+  }
+
+  // ---- projects ----------------------------------------------------------
+  async function saveProject(id: string, status: string, urlv: string) {
+    const row = { project_id: id, status: status || null, url: urlv.trim() || null };
+    const r = !row.status && !row.url ? await sb.from('project_progress').delete().eq('project_id', id) : await sb.from('project_progress').upsert(row);
+    must(r, 'Projeto');
+    !row.status && !row.url ? projs.delete(id) : projs.set(id, { status: row.status, url: row.url });
+    saved('Projeto');
+  }
+  function renderProjects() {
+    const root = $('tab-projects');
+    root.replaceChildren();
+    for (const p of plan.projects) {
+      const cur = projs.get(p.id);
+      const count = h('span', { class: 'muted' });
+      const upd = () => (count.textContent = `${p.deliverables.filter((d) => delivs.has(`${p.id}/${d.id}`)).length}/${p.deliverables.length}`);
+      upd();
+      const list = h('div', { class: 'list' });
+      for (const d of p.deliverables) {
+        const k = `${p.id}/${d.id}`;
+        list.append(
+          h('label', { class: 'item' }, h('span', {}, d.title.pt),
+            h('input', { type: 'checkbox', checked: delivs.has(k), onchange: async (e: Event) => {
+              const on = (e.target as HTMLInputElement).checked;
+              const r = on ? await sb.from('deliverable_progress').upsert({ project_id: p.id, deliverable_id: d.id, done: true }) : await sb.from('deliverable_progress').delete().eq('project_id', p.id).eq('deliverable_id', d.id);
+              if (r.error) { (e.target as HTMLInputElement).checked = !on; }
+              must(r, 'Entregável');
+              on ? delivs.add(k) : delivs.delete(k);
+              upd(); saved('Entregável');
+            } })),
+        );
+      }
+      const sel = h('select', {}, ...[['', 'Automático (pelos entregáveis)'], ['planned', 'Planejado'], ['active', 'Em andamento'], ['done', 'Concluído']].map(([v, l]) => h('option', { value: v }, l)));
+      sel.value = cur?.status ?? '';
+      const link = h('input', { type: 'url', placeholder: 'URL do repositório', value: cur?.url ?? '' }) as HTMLInputElement;
+      list.append(h('div', { class: 'item' }, 'Status e link', h('span', { class: 'row' }, sel, link, h('button', { type: 'button', onclick: () => saveProject(p.id, sel.value, link.value) }, 'Salvar'))));
+      root.append(h('details', {}, h('summary', {}, p.name.pt + (p.optional ? ' (opcional)' : ''), ' ', count), list));
+    }
+  }
+
+  // ---- certs -------------------------------------------------------------
+  function renderCerts() {
+    const root = $('tab-certs');
+    root.replaceChildren();
+    for (const c of plan.certs) {
+      const cur = certRows.get(c.id);
+      const sel = h('select', {}, ...[['planned', 'Planejada'], ['scheduled', 'Agendada'], ['passed', 'Aprovado']].map(([v, l]) => h('option', { value: v }, l)));
+      sel.value = cur?.status ?? 'planned';
+      const date = h('input', { type: 'date', value: cur?.exam_date ?? '' }) as HTMLInputElement;
+      const link = h('input', { type: 'url', placeholder: 'URL da credencial', value: cur?.credential_url ?? '' }) as HTMLInputElement;
+      const save = async () => {
+        const row = { cert_id: c.id, status: sel.value, exam_date: date.value || null, credential_url: link.value.trim() || null };
+        const r = row.status === 'planned' && !row.exam_date && !row.credential_url ? await sb.from('cert_progress').delete().eq('cert_id', c.id) : await sb.from('cert_progress').upsert(row);
+        must(r, 'Certificação');
+        saved('Certificação');
+      };
+      root.append(h('div', { class: 'card' }, h('strong', {}, `${c.code} · ${c.name}`), h('div', { class: 'row' }, sel, date, link, h('button', { type: 'button', onclick: save }, 'Salvar'))));
+    }
+  }
+
+  // ---- skills ------------------------------------------------------------
+  const today = () => new Date().toLocaleDateString('sv-SE'); // YYYY-MM-DD, local
+  function renderSkills() {
+    const root = $('tab-skills');
+    root.replaceChildren(h('p', { class: 'muted' }, 'Autoavaliação de 0 a 5. Cada mudança vira um ponto do dia, para o gráfico de evolução.'));
+    for (const s of plan.skills) {
+      const sel = h('select', {}, ...[0, 1, 2, 3, 4, 5].map((n) => h('option', { value: n }, String(n))));
+      sel.value = String(skillNow.get(s.id) ?? s.start);
+      sel.addEventListener('change', async () => {
+        const r = await sb.from('skill_assessments').upsert({ skill_id: s.id, assessed_on: today(), level: Number(sel.value) });
+        must(r, 'Habilidade');
+        saved('Habilidade');
+      });
+      root.append(h('div', { class: 'item' }, h('span', {}, `${s.name.pt} `, h('span', { class: 'muted' }, `meta ${s.target}`)), sel));
+    }
+  }
+
+  // ---- log ---------------------------------------------------------------
+  function renderLog() {
+    const root = $('tab-log');
+    const total = log.reduce((a, r) => a + Number(r.hours), 0);
+    const f = (name: string, el: HTMLElement) => h('label', { class: 'field' }, name, el);
+    const date = h('input', { type: 'date', value: today(), required: true });
+    const phase = h('select', {}, h('option', { value: '' }, '—'), ...plan.roadmap.map((p) => h('option', { value: p.id }, `Fase ${p.id}`)));
+    const week = h('input', { type: 'number', min: 0, placeholder: 'semana' });
+    const hours = h('input', { type: 'number', min: 0, step: 0.5, required: true, placeholder: 'horas' });
+    const tps = h('input', { type: 'text', placeholder: 'tópicos, separados por vírgula' });
+    const notes = h('textarea', { rows: 3, placeholder: 'o que estudou, o que quebrou' });
+    const link = h('input', { type: 'url', placeholder: 'link (nota, commit, projeto)' });
+    const form = h('form', { class: 'card', onsubmit: async (e: Event) => {
+      e.preventDefault();
+      const v = (el: HTMLElement) => (el as HTMLInputElement).value;
+      const r = await sb.from('study_log').insert({
+        logged_on: v(date), phase: v(phase) === '' ? null : Number(v(phase)), week: v(week) === '' ? null : Number(v(week)), hours: Number(v(hours)),
+        topics: v(tps).split(',').map((s) => s.trim()).filter(Boolean), notes: v(notes).trim() || null, links: v(link).trim() ? [{ url: v(link).trim() }] : [],
+      });
+      must(r, 'Registro');
+      await load(); renderLog(); saved('Registro');
+    } }, h('div', { class: 'row' }, f('Data', date), f('Fase', phase), f('Semana', week), f('Horas', hours)), f('Tópicos', tps), f('Notas', notes), f('Link', link), h('button', { type: 'submit' }, 'Adicionar registro'));
+    root.replaceChildren(h('p', {}, `Total: ${total.toLocaleString('pt-BR')} h em ${log.length} registros`), form,
+      ...log.map((r) => h('div', { class: 'item' }, h('span', {}, `${r.logged_on} · ${r.hours} h` + (r.week != null ? ` · S${r.week}` : ''), r.notes ? h('span', { class: 'muted' }, ` — ${r.notes}`) : null),
+        h('button', { type: 'button', onclick: async () => { if (!confirm('Apagar este registro?')) return; must(await sb.from('study_log').delete().eq('id', r.id), 'Registro'); await load(); renderLog(); saved('Registro'); } }, 'Apagar'))));
+  }
+
+  // ---- shell -------------------------------------------------------------
+  const tabs: [string, string, () => void][] = [['topics', 'Tópicos', renderTopics], ['projects', 'Projetos', renderProjects], ['certs', 'Certificações', renderCerts], ['skills', 'Habilidades', renderSkills], ['log', 'Registro', renderLog]];
+  function show(id: string) {
+    tabs.forEach(([t]) => ($(`tab-${t}`).hidden = t !== id));
+    $('tabs').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.t === id));
+  }
+  async function enter(email: string | undefined) {
+    $('login').hidden = true; $('bar').hidden = false; $('who').textContent = email ?? '';
+    say('Carregando…');
+    try {
+      await load();
+      tabs.forEach(([, , render]) => render());
+      $('tabs').replaceChildren(...tabs.map(([t, l]) => h('button', { type: 'button', 'data-t': t, onclick: () => show(t) }, l)));
+      show('topics'); $('app').hidden = false; say('');
+    } catch { /* message already shown */ }
+  }
+  function leave() { $('app').hidden = true; $('bar').hidden = true; $('login').hidden = false; }
+
+  sb.auth.onAuthStateChange((_e, session) => {
+    setTimeout(() => {
+      if (!session) return leave();
+      if (location.hash.includes('access_token')) history.replaceState(null, '', location.pathname);
+      enter(session.user.email);
+    }, 0);
+  });
+  $('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const { error } = await sb.auth.signInWithOtp({ email: ($('email') as HTMLInputElement).value.trim(), options: { shouldCreateUser: false, emailRedirectTo: `${location.origin}/admin` } });
+    say(error ? `Não enviou: ${error.message}` : 'Se o e-mail for o do dono, o link está a caminho. Abra-o neste navegador.', !!error);
+  });
+  $('logout').addEventListener('click', () => sb.auth.signOut());
+  if (hook) {
+    $('publish').hidden = false;
+    $('publish').addEventListener('click', async () => {
+      await fetch(hook, { method: 'POST', mode: 'no-cors' }).catch(() => {});
+      say('Deploy disparado. O site público atualiza em cerca de um minuto.');
+    });
+  }
+  sb.auth.getSession().then(({ data }) => { if (!data.session) leave(); });
+</script>
+
+<style is:global>
+  body { background: var(--bg); color: var(--ink); font-family: var(--font); margin: 0; }
+  .adm { max-width: 52rem; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
+  .adm__head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
+  .adm [hidden] { display: none !important; }
+  .adm h1 { font-size: 1.4rem; font-weight: 400; margin: 0; }
+  .adm h2 { font-size: 1rem; font-weight: 600; margin: 2rem 0 0.5rem; }
+  .adm__right, .row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+  .muted { color: var(--ink-2); font-size: 0.85em; }
+  .msg { min-height: 1.4em; margin: 0.25rem 0 1rem; font-size: 0.9rem; }
+  .msg.bad { color: #b3261e; }
+  .adm button, .adm input, .adm select, .adm textarea { font: inherit; color: var(--ink); background: var(--bg); border: 1.5px solid var(--line-strong); border-radius: 6px; padding: 0.35rem 0.7rem; }
+  .adm button { cursor: pointer; }
+  .adm button:hover { border-color: var(--ink); }
+  .adm button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .adm button:focus-visible, .adm input:focus-visible, .adm select:focus-visible, .adm textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .tabs { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 1rem; position: sticky; top: 0; background: var(--bg); padding: 0.5rem 0; z-index: 1; }
+  .adm details { border-top: 1px solid var(--line); }
+  .adm summary { cursor: pointer; padding: 0.7rem 0; }
+  .list { display: grid; padding-bottom: 0.75rem; }
+  .item { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.45rem 0; border-top: 1px solid var(--line); font-size: 0.95rem; }
+  .seg { display: inline-flex; gap: 0.25rem; flex: none; }
+  .seg button { padding: 0.2rem 0.55rem; font-size: 0.8rem; }
+  .card { display: grid; gap: 0.6rem; padding: 0.9rem 0; border-top: 1px solid var(--line); }
+  .field { display: grid; gap: 0.2rem; font-size: 0.8rem; color: var(--ink-2); }
+  .adm textarea, .adm input[type='text'], .adm input[type='url'] { width: 100%; box-sizing: border-box; }
+  @media (max-width: 640px) { .item { flex-direction: column; align-items: flex-start; } }
+</style>

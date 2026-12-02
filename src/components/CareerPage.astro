@@ -1,0 +1,314 @@
+---
+import Base from '../layouts/Base.astro';
+import Ink from './Ink.astro';
+import Contact from './Contact.astro';
+import { content, timeline, type Lang } from '../i18n/content';
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = content[lang];
+const c = t.career;
+const yearOf = (id: string) => timeline.find((x) => x.id === id)!.start.slice(0, 4);
+const roles = t.roles.map((r) => ({ ...r, year: yearOf(r.id) }));
+const total = String(roles.length).padStart(2, '0');
+---
+
+<Base lang={lang} page="career" title={t.meta.careerTitle}>
+  <section class="intro wrap" aria-labelledby="career-title">
+    <h1 id="career-title" class="display title">
+      <span class="mask"><span>{c.title}</span></span>
+    </h1>
+    <p class="lede muted">{c.lede}</p>
+  </section>
+
+  <section class="section wrap summary" aria-labelledby="summary-title">
+    <h2 id="summary-title" class="kicker" data-reveal><strong>{c.summaryTitle}</strong></h2>
+    <Ink text={t.summary} class="summary__text" />
+  </section>
+
+  <section class="section wrap track" aria-label={c.title} data-track>
+    <div class="pin" aria-hidden="true">
+      <div class="pin__inner">
+        <div class="year display">
+          <div class="year__reel" data-reel>
+            {roles.map((r) => <span>{r.year}</span>)}
+          </div>
+        </div>
+        <p class="pin__count muted"><span data-count>01</span> / {total}</p>
+      </div>
+    </div>
+
+    <div class="roles">
+      {
+        roles.map((r, i) => (
+          <article class="role" id={r.id} data-role={i} aria-labelledby={`${r.id}-title`}>
+            <p class="role__period muted" data-reveal>
+              <span class="role__year">{r.year}</span>
+              {r.period}
+            </p>
+            <h2 id={`${r.id}-title`} class="role__title" data-reveal style="--d:1">
+              {r.title}
+            </h2>
+            <p class="role__company" data-reveal style="--d:2">
+              {r.company}
+              <span class="muted">{[r.note, r.org].filter(Boolean).join(' · ')}</span>
+            </p>
+            {r.summary && (
+              <p class="role__summary muted" data-reveal style="--d:3">
+                {r.summary}
+              </p>
+            )}
+            <ul class="updates">
+              {r.updates.map((u) => (
+                <li data-reveal>
+                  {u.label && <strong>{u.label}</strong>}
+                  <p>{u.text}</p>
+                </li>
+              ))}
+            </ul>
+          </article>
+        ))
+      }
+    </div>
+  </section>
+
+  <section class="section wrap more" aria-labelledby="edu-title">
+    <div>
+      <h2 id="edu-title" class="kicker" data-reveal><strong>{c.educationTitle}</strong></h2>
+      <ul class="list">
+        {
+          t.education.map((e) => (
+            <li data-reveal>
+              <p class="list__main">{e.degree}</p>
+              <p class="muted">{e.school}</p>
+              <p class="muted list__period">{e.period}</p>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+    <div>
+      <h2 class="kicker" data-reveal><strong>{t.credentials.title}</strong></h2>
+      <ul class="list">
+        {
+          t.credentials.items.map((x) => (
+            <li data-reveal>
+              <p class="list__main">{x}</p>
+            </li>
+          ))
+        }
+      </ul>
+      <h2 class="kicker langs" data-reveal><strong>{t.credentials.languagesTitle}</strong></h2>
+      <p class="list__main" data-reveal>{t.credentials.languages}</p>
+    </div>
+  </section>
+
+  <Contact lang={lang} />
+</Base>
+
+<script>
+  // Pinned year: whichever role crosses the middle of the viewport wins.
+  document.querySelectorAll<HTMLElement>('[data-track]').forEach((track) => {
+    const reel = track.querySelector<HTMLElement>('[data-reel]')!;
+    const count = track.querySelector<HTMLElement>('[data-count]')!;
+    const roles = Array.from(track.querySelectorAll<HTMLElement>('[data-role]'));
+    const set = (i: number) => {
+      reel.style.setProperty('--k', String(i));
+      count.textContent = String(i + 1).padStart(2, '0');
+      roles.forEach((r, k) => r.classList.toggle('is-current', k === i));
+    };
+    set(0);
+    if (!('IntersectionObserver' in window)) return;
+    const io = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((e) => {
+          if (e.isIntersecting) set(Number((e.target as HTMLElement).dataset.role));
+        }),
+      { rootMargin: '-45% 0px -50% 0px' },
+    );
+    roles.forEach((r) => io.observe(r));
+  });
+</script>
+
+<style>
+  .intro {
+    padding-top: clamp(3rem, 9vw, 7rem);
+  }
+  .title {
+    font-size: var(--step-5);
+    margin-left: -0.06em;
+  }
+  .mask {
+    display: block;
+    overflow: hidden;
+    padding-bottom: 0.06em;
+  }
+  .mask > span {
+    display: block;
+    animation: rise 1.4s var(--ease) both;
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(105%);
+    }
+  }
+  .lede {
+    margin-top: 1.5rem;
+    font-size: var(--step-1);
+    animation: fade 1.2s var(--ease) 0.4s both;
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+  .summary :global(.summary__text) {
+    max-width: 48ch;
+    font-size: clamp(1.15rem, 0.9rem + 0.9vw, 1.65rem);
+    font-weight: 300;
+    line-height: 1.4;
+    letter-spacing: -0.02em;
+  }
+
+  /* pinned year + roles --------------------------------------------------- */
+  .track {
+    display: grid;
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+    gap: clamp(2rem, 6vw, 6rem);
+  }
+  .pin__inner {
+    position: sticky;
+    top: calc(50vh - 0.5 * clamp(5rem, 15vw, 15rem));
+  }
+  .year {
+    height: 1em;
+    overflow: hidden;
+    font-size: clamp(5rem, 15vw, 15rem);
+    font-weight: 200;
+    line-height: 1;
+    color: var(--ink-2);
+    margin-left: -0.06em;
+  }
+  .year__reel {
+    --k: 0;
+    display: grid;
+    transform: translateY(calc(var(--k) * -1em));
+    transition: transform 1.1s var(--ease);
+  }
+  .year__reel span {
+    display: block;
+    height: 1em;
+  }
+  .pin__count {
+    margin-top: 1rem;
+    font-size: var(--step--1);
+  }
+
+  .role {
+    min-height: 80vh;
+    padding-block: clamp(2rem, 6vw, 4rem) clamp(4rem, 10vw, 8rem);
+    border-top: 1px solid var(--line);
+    scroll-margin-top: 100px;
+  }
+  .role__period {
+    font-size: var(--step--1);
+  }
+  .role__year {
+    display: none;
+  }
+  .role__title {
+    margin-top: 1.25rem;
+    font-size: var(--step-3);
+    font-weight: 300;
+    line-height: 1.02;
+    letter-spacing: -0.04em;
+  }
+  .role__company {
+    display: grid;
+    gap: 0.15rem;
+    margin-top: 1rem;
+    font-size: var(--step-1);
+    font-weight: 500;
+    line-height: 1.35;
+  }
+  .role__company .muted {
+    font-size: var(--step--1);
+    font-weight: 400;
+  }
+  .role__summary {
+    margin-top: 1.75rem;
+    max-width: 62ch;
+    font-size: var(--step-1);
+    line-height: 1.6;
+  }
+  .updates {
+    display: grid;
+    gap: 1.5rem;
+    margin-top: 2.5rem;
+  }
+  .updates li {
+    max-width: 62ch;
+    padding-left: 1.25rem;
+    border-left: 1px solid var(--line-strong);
+    transition-property: opacity, transform, filter, border-color;
+  }
+  .role.is-current .updates li {
+    border-left-color: var(--ink);
+  }
+  .updates strong {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-weight: 600;
+  }
+
+  /* education / certs ----------------------------------------------------- */
+  .more {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(2.5rem, 6vw, 6rem);
+  }
+  .list li {
+    display: grid;
+    gap: 0.2rem;
+    padding-block: 0 1.75rem;
+  }
+  .list li + li {
+    padding-top: 1.75rem;
+    border-top: 1px solid var(--line);
+  }
+  .list__main {
+    font-size: var(--step-1);
+    font-weight: 400;
+    line-height: 1.4;
+    letter-spacing: -0.01em;
+  }
+  .list__period {
+    font-size: var(--step--1);
+  }
+  .langs {
+    margin-top: clamp(3rem, 6vw, 4.5rem);
+  }
+
+  @media (max-width: 860px) {
+    .track,
+    .more {
+      grid-template-columns: 1fr;
+    }
+    .pin {
+      display: none;
+    }
+    .role {
+      min-height: 0;
+    }
+    .role__year {
+      display: block;
+      margin-bottom: 0.5rem;
+      font-size: clamp(3.5rem, 18vw, 6rem);
+      font-weight: 200;
+      line-height: 1;
+      letter-spacing: -0.055em;
+      color: var(--ink-2);
+    }
+  }
+</style>

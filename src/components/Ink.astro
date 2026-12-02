@@ -1,0 +1,23 @@
+---
+// Renders text as word spans that darken from ghost-grey to ink on scroll.
+// The full sentence is always in the DOM, so screen readers and no-JS
+// visitors read it normally.
+interface Props {
+  text: string;
+  as?: 'p' | 'h2' | 'div';
+  class?: string;
+}
+const { text, as: Tag = 'p', class: cls } = Astro.props;
+const words = text.split(/\s+/);
+---
+
+<Tag class={cls} data-ink>
+  {
+    words.map((w, i) => (
+      <>
+        <span class="w">{w}</span>
+        {i < words.length - 1 ? ' ' : ''}
+      </>
+    ))
+  }
+</Tag>

@@ -1,0 +1,8 @@
+---
+// In 'roadmap' mode the Studies page is the home page (see src/site.config.ts).
+import HomePage from '../components/HomePage.astro';
+import StudiesPage from '../components/StudiesPage.astro';
+import { hasPortfolio } from '../site.config';
+---
+
+{hasPortfolio ? <HomePage lang="en" /> : <StudiesPage lang="en" />}

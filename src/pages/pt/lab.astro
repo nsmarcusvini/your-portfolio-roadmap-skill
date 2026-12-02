@@ -1,0 +1,7 @@
+---
+import LabPage from '../../components/LabPage.astro';
+import { hasPortfolio } from '../../site.config';
+if (!hasPortfolio) return Astro.redirect('/pt/');
+---
+
+<LabPage lang="pt" />

@@ -1,0 +1,465 @@
+---
+// A small walker with a laptop and a backpack on a trail. It stands still, and
+// only walks while the progress changes: complete a study topic or a project
+// deliverable and it walks to the new spot, finishes its step and stops.
+// The position follows done / total (topics and deliverables of the main path).
+// To move it while the page is open, dispatch:
+//   window.dispatchEvent(new CustomEvent('studies:progress', { detail: { done, total } }))
+import { buildTrail, buildRidge, trailHeight, START } from '../lib/trail';
+interface Props {
+  done: number;
+  total: number;
+  /** Phases with the fraction of the main path completed at their end (0..1). */
+  phases: { id: number; frac: number }[];
+  /** Caption with {done}, {total} and {pct} placeholders. */
+  caption: string;
+  /** Text for assistive tech, same placeholders. */
+  aria: string;
+}
+const { done, total, phases, caption, aria } = Astro.props;
+const W = 1000;
+const H = trailHeight(W);
+const d = buildTrail(W, H);
+const ridge = buildRidge(W, H);
+const fill = (s: string) =>
+  s.replace('{done}', String(done)).replace('{total}', String(total)).replace('{pct}', String(total ? Math.round((done / total) * 100) : 0));
+---
+
+<section class="wrap trail-wrap" aria-label={fill(aria)}>
+  <div
+    class="trail"
+    data-trail
+    data-done={done}
+    data-total={total}
+    data-phases={JSON.stringify(phases)}
+    data-caption={caption}
+  >
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} aria-hidden="true" focusable="false" preserveAspectRatio="xMinYMid meet">
+      <path class="ridge" data-ridge d={ridge}></path>
+      <g class="scenery" data-scenery></g>
+      <path class="trail__base" data-trail-base d={d}></path>
+      <path class="trail__done" data-trail-done d={d}></path>
+      <g data-markers></g>
+
+      <g class="walker" data-walker transform={`translate(${W * START} ${H - 36})`}>
+        <ellipse class="walker__shadow" cx="0" cy="1" rx="17" ry="3.5"></ellipse>
+        <g class="walker__bob">
+          <!-- arm swinging at the back -->
+          <g transform="translate(-1 -50)">
+            <g class="arm arm--back">
+              <path d="M0 0 L-3 19"></path>
+              <circle class="hand" cx="-3" cy="20.5" r="3.2"></circle>
+            </g>
+          </g>
+          <!-- legs, swinging from the hip -->
+          <g transform="translate(0 -30)">
+            <g class="leg leg--a">
+              <path d="M0 0 L0 28"></path>
+              <rect class="shoe" x="-2.5" y="27" width="11" height="5" rx="2.5"></rect>
+            </g>
+            <g class="leg leg--b">
+              <path d="M0 0 L0 28"></path>
+              <rect class="shoe" x="-2.5" y="27" width="11" height="5" rx="2.5"></rect>
+            </g>
+          </g>
+          <!-- backpack, torso and head -->
+          <rect class="pack" x="-20" y="-55" width="13" height="23" rx="4.5"></rect>
+          <rect class="pack__strap" x="-8" y="-52" width="3" height="16" rx="1.5"></rect>
+          <rect class="torso" x="-8" y="-56" width="16" height="28" rx="7"></rect>
+          <circle class="head" cx="1" cy="-65.5" r="8.5"></circle>
+          <path class="cap" d="M-7.2 -66.5 a8.4 8.4 0 0 1 16.4 0 h-3 a5.4 5.4 0 0 0 -10.4 0 z"></path>
+          <!-- front arm holding the laptop -->
+          <g transform="translate(3 -50)">
+            <g class="arm arm--front">
+              <path d="M0 0 L9 13"></path>
+              <g transform="translate(9 13) rotate(-6)">
+                <rect class="laptop__body" x="-1" y="-9" width="23" height="15" rx="2.2"></rect>
+                <rect class="laptop__screen" x="1.2" y="-7" width="18.6" height="10.5" rx="1"></rect>
+                <circle class="laptop__dot" cx="10.5" cy="-1.8" r="1.7"></circle>
+                <circle class="hand" cx="0" cy="1" r="3.2"></circle>
+              </g>
+            </g>
+          </g>
+        </g>
+      </g>
+    </svg>
+    <p class="trail__caption" data-trail-caption>{fill(caption)}</p>
+  </div>
+</section>
+
+<script>
+  import { buildTrail, buildRidge, trailHeight, mapProgress, START, END, FLAG } from '../lib/trail';
+
+  const NS = 'http://www.w3.org/2000/svg';
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  document.querySelectorAll<HTMLElement>('[data-trail]').forEach((root) => {
+    const svg = root.querySelector('svg')!;
+    const base = svg.querySelector<SVGPathElement>('[data-trail-base]')!;
+    const doneEl = svg.querySelector<SVGPathElement>('[data-trail-done]')!;
+    const ridge = svg.querySelector<SVGPathElement>('[data-ridge]')!;
+    const scenery = svg.querySelector<SVGGElement>('[data-scenery]')!;
+    const markers = svg.querySelector<SVGGElement>('[data-markers]')!;
+    const walker = svg.querySelector<SVGGElement>('[data-walker]')!;
+    const caption = root.querySelector<HTMLElement>('[data-trail-caption]')!;
+    const phases: { id: number; frac: number }[] = JSON.parse(root.dataset.phases || '[]');
+    const tpl = root.dataset.caption || '';
+
+    let done = Number(root.dataset.done) || 0;
+    let total = Number(root.dataset.total) || 0;
+    let L = 0;
+    const fraction = () => (total ? done / total : 0);
+    let cur = mapProgress(fraction()); // where the walker stands, as a fraction of the trail
+    let raf = 0;
+
+    // --- walking: legs move only while it is going somewhere, and it finishes its step before stopping
+    let stopping = false;
+    let fallback = 0;
+    const forceStop = () => {
+      clearTimeout(fallback);
+      stopping = false;
+      root.classList.remove('is-walking');
+    };
+    const startWalking = () => {
+      if (reduce) return;
+      clearTimeout(fallback);
+      stopping = false;
+      root.classList.add('is-walking');
+    };
+    const stopWalking = () => {
+      if (!root.classList.contains('is-walking')) return;
+      stopping = true;
+      // every limb is back at neutral when the first leg finishes a cycle
+      fallback = window.setTimeout(forceStop, 1800);
+    };
+    root.addEventListener('animationiteration', (e) => {
+      if (stopping && (e.target as Element).classList.contains('leg--a')) forceStop();
+    });
+
+    const el = (name: string, attrs: Record<string, string | number>, text?: string) => {
+      const n = document.createElementNS(NS, name);
+      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+      if (text) n.textContent = text;
+      return n;
+    };
+
+    const place = (f: number) => {
+      const len = f * L;
+      const a = base.getPointAtLength(len);
+      const b = base.getPointAtLength(Math.min(L, len + 4));
+      const tilt = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+      walker.setAttribute('transform', `translate(${a.x.toFixed(1)} ${a.y.toFixed(1)}) rotate(${(tilt * 0.45).toFixed(1)})`);
+      // the walked part of the trail starts where the walker starts, with no dot at 0%
+      const from = START * L;
+      doneEl.style.strokeDashoffset = String(-from);
+      doneEl.style.strokeDasharray = `${Math.max(0, len - from).toFixed(1)} ${L.toFixed(1)}`;
+    };
+
+    const drawMarkers = () => {
+      markers.replaceChildren();
+      const p = fraction();
+      phases.forEach((ph) => {
+        const pt = base.getPointAtLength(mapProgress(ph.frac) * L);
+        const g = el('g', { class: 'mk' + (p >= ph.frac - 1e-9 && ph.frac > 0 ? ' is-reached' : ''), transform: `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})` });
+        g.append(el('line', { x1: 0, y1: 0, x2: 0, y2: -22 }), el('circle', { cx: 0, cy: -27, r: 8 }), el('text', { x: 0, y: -24, 'text-anchor': 'middle' }, String(ph.id)));
+        markers.append(g);
+      });
+      const f = base.getPointAtLength(FLAG * L);
+      const flag = el('g', { class: 'flag', transform: `translate(${f.x.toFixed(1)} ${f.y.toFixed(1)})` });
+      flag.append(el('line', { x1: 0, y1: 0, x2: 0, y2: -34 }), el('path', { d: 'M0 -34 L18 -28 L0 -22 Z' }));
+      markers.append(flag);
+    };
+
+    const drawScenery = () => {
+      scenery.replaceChildren();
+      [0.13, 0.31, 0.5, 0.69, 0.86].forEach((t, i) => {
+        const pt = base.getPointAtLength((START + (END - START) * t) * L);
+        const s = 0.8 + (i % 2) * 0.25;
+        scenery.append(el('path', { d: 'M0 0 l-6 12 h12 z M0 7 l-8 12 h16 z', transform: `translate(${(pt.x + (i % 2 ? 14 : -14)).toFixed(1)} ${(pt.y + 20).toFixed(1)}) scale(${s})` }));
+      });
+    };
+
+    const updateCaption = () => {
+      const pct = total ? Math.round(fraction() * 100) : 0;
+      caption.textContent = tpl.replace('{done}', String(done)).replace('{total}', String(total)).replace('{pct}', String(pct));
+    };
+
+    const layout = () => {
+      const W = Math.max(280, Math.round(root.clientWidth));
+      const H = trailHeight(W);
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      svg.setAttribute('width', String(W));
+      svg.setAttribute('height', String(H));
+      const d = buildTrail(W, H);
+      base.setAttribute('d', d);
+      doneEl.setAttribute('d', d);
+      ridge.setAttribute('d', buildRidge(W, H));
+      L = base.getTotalLength();
+      drawMarkers();
+      drawScenery();
+      place(cur);
+    };
+
+    // walk to a new spot; it only moves when the progress changed
+    const goTo = (target: number) => {
+      cancelAnimationFrame(raf);
+      if (reduce || Math.abs(target - cur) < 1e-4) {
+        cur = target;
+        place(cur);
+        stopWalking();
+        return;
+      }
+      startWalking();
+      const from = cur;
+      const ms = Math.min(2600, Math.max(900, Math.abs(target - from) * L * 5));
+      const t0 = performance.now();
+      const step = (now: number) => {
+        const k = Math.min(1, (now - t0) / ms);
+        const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+        cur = from + (target - from) * e;
+        place(cur);
+        if (k < 1) raf = requestAnimationFrame(step);
+        else stopWalking();
+      };
+      raf = requestAnimationFrame(step);
+    };
+
+    const update = (d: number, t: number) => {
+      done = d;
+      total = t;
+      updateCaption();
+      drawMarkers();
+      goTo(mapProgress(fraction()));
+    };
+
+    layout();
+    new ResizeObserver(() => layout()).observe(root);
+
+    addEventListener('studies:progress', (e) => {
+      const detail = (e as CustomEvent<{ done: number; total: number }>).detail;
+      if (detail) update(detail.done, detail.total);
+    });
+
+    // no need to animate while it is off screen
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(([entry]) => root.classList.toggle('is-paused', !entry.isIntersecting)).observe(root);
+    }
+  });
+</script>
+
+<style>
+  .trail-wrap {
+    padding-top: clamp(1.5rem, 4vw, 2.5rem);
+  }
+  .trail {
+    position: relative;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--surface);
+    overflow: hidden;
+  }
+  svg {
+    display: block;
+    width: 100%;
+  }
+  .ridge {
+    fill: none;
+    stroke: var(--line-strong);
+    stroke-width: 1.5;
+  }
+  :global(.scenery path) {
+    fill: var(--ghost);
+  }
+  .trail__base {
+    fill: none;
+    stroke: var(--line-strong);
+    stroke-width: 5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 2 11;
+  }
+  .trail__done {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 5;
+    stroke-linecap: butt;
+    stroke-linejoin: round;
+    stroke-dasharray: 0 1;
+  }
+
+  /* phase markers and the flag (created by the script) */
+  :global(.mk line),
+  :global(.flag line) {
+    stroke: var(--ink-2);
+    stroke-width: 1.5;
+  }
+  :global(.mk circle) {
+    fill: var(--surface);
+    stroke: var(--ink-2);
+    stroke-width: 1.5;
+  }
+  :global(.mk text) {
+    fill: var(--ink-2);
+    font-size: 10px;
+    font-weight: 600;
+    font-family: var(--font);
+  }
+  :global(.mk.is-reached circle) {
+    fill: var(--ink);
+    stroke: var(--ink);
+  }
+  :global(.mk.is-reached text) {
+    fill: var(--bg);
+  }
+  :global(.flag path) {
+    fill: var(--accent);
+  }
+
+  /* the walker stands still by default; the cycle below only runs while .is-walking is on */
+  .walker {
+    --cycle: 0.84s;
+  }
+  .walker__shadow {
+    fill: var(--ink);
+    opacity: 0.12;
+  }
+  .walker path,
+  .walker line {
+    fill: none;
+    stroke: var(--ink);
+    stroke-linecap: round;
+  }
+  .leg path {
+    stroke-width: 6.5;
+  }
+  .arm path {
+    stroke-width: 5.5;
+  }
+  .shoe {
+    fill: var(--ink);
+  }
+  .torso,
+  .head {
+    fill: var(--ink);
+  }
+  .cap {
+    fill: var(--accent);
+    stroke: none !important;
+  }
+  .pack {
+    fill: var(--accent);
+  }
+  .pack__strap {
+    fill: var(--ink-2);
+  }
+  .hand {
+    fill: var(--ink);
+  }
+  .laptop__body {
+    fill: var(--ink-2);
+  }
+  .laptop__screen {
+    fill: var(--bg);
+  }
+  .laptop__dot {
+    fill: var(--accent);
+  }
+
+  .leg,
+  .arm {
+    transform-box: view-box;
+    transform-origin: 0 0;
+  }
+  /* every limb starts and ends a cycle at neutral, so it can stop without a jump */
+  .trail.is-walking .leg {
+    animation: swing var(--cycle) ease-in-out infinite;
+  }
+  .trail.is-walking .leg--b {
+    animation-delay: calc(var(--cycle) * -0.5);
+  }
+  .trail.is-walking .arm--back {
+    animation: swing-arm var(--cycle) ease-in-out infinite;
+  }
+  .trail.is-walking .arm--front {
+    animation: carry var(--cycle) ease-in-out infinite;
+  }
+  .trail.is-walking .walker__bob,
+  .trail.is-walking .pack {
+    animation: bob var(--cycle) ease-in-out infinite;
+  }
+  .trail.is-walking.is-paused .leg,
+  .trail.is-walking.is-paused .arm,
+  .trail.is-walking.is-paused .walker__bob,
+  .trail.is-walking.is-paused .pack {
+    animation-play-state: paused;
+  }
+  @keyframes swing {
+    0% {
+      transform: rotate(0deg);
+    }
+    25% {
+      transform: rotate(30deg);
+    }
+    75% {
+      transform: rotate(-30deg);
+    }
+    100% {
+      transform: rotate(0deg);
+    }
+  }
+  @keyframes swing-arm {
+    0% {
+      transform: rotate(0deg);
+    }
+    25% {
+      transform: rotate(-26deg);
+    }
+    75% {
+      transform: rotate(26deg);
+    }
+    100% {
+      transform: rotate(0deg);
+    }
+  }
+  @keyframes carry {
+    0% {
+      transform: rotate(0deg);
+    }
+    25% {
+      transform: rotate(3deg);
+    }
+    75% {
+      transform: rotate(-3deg);
+    }
+    100% {
+      transform: rotate(0deg);
+    }
+  }
+  @keyframes bob {
+    0%,
+    50%,
+    100% {
+      transform: translateY(0);
+    }
+    25%,
+    75% {
+      transform: translateY(-1.6px);
+    }
+  }
+
+  .trail__caption {
+    position: absolute;
+    left: 1rem;
+    top: 0.85rem;
+    font-size: var(--step--1);
+    color: var(--ink-2);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .trail.is-walking .leg,
+    .trail.is-walking .arm,
+    .trail.is-walking .walker__bob,
+    .trail.is-walking .pack {
+      animation: none;
+    }
+  }
+</style>

@@ -1,0 +1,25 @@
+{
+  "name": "your-portfolio-roadmap",
+  "type": "module",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "npm run validate && astro build",
+    "preview": "astro preview",
+    "validate": "tsx scripts/validate-roadmap.mts",
+    "check-refs": "tsx scripts/validate-roadmap.mts --urls",
+    "lock-ids": "tsx scripts/validate-roadmap.mts --write-lock"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.0",
+    "astro": "^7.4.5"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "^2.119.2",
+    "tsx": "^4.20.0"
+  }
+}

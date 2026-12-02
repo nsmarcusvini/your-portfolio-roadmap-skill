@@ -1,0 +1,241 @@
+---
+// A simple architecture flowchart: tools as boxes on a small grid, arrows that
+// say how two tools relate. Rendered as static SVG (no script). Positions come
+// from the data (col/row), so every diagram stays simple and readable.
+import type { Diagram, DiagramNode } from '../data/studies';
+import type { Lang } from '../i18n/content';
+interface Props {
+  diagram: Diagram;
+  lang: Lang;
+  /** Unique id for the arrowhead marker and the accessible name. */
+  uid: string;
+  title: string;
+  legend: string;
+  /** Shown on narrow screens, where the diagram scrolls sideways. */
+  hint: string;
+}
+const { diagram, lang, uid, title, legend, hint } = Astro.props;
+
+const NW = 128; // node width
+const NH = 46; // node height
+const CG = 76; // gap between columns (arrow labels sit here)
+const RG = 34; // gap between rows
+const PAD = 14;
+
+const cols = Math.max(...diagram.nodes.map((n) => n.col)) + 1;
+const rows = Math.max(...diagram.nodes.map((n) => n.row)) + 1;
+const W = PAD * 2 + cols * NW + (cols - 1) * CG;
+const H = PAD * 2 + rows * NH + (rows - 1) * RG;
+
+const pos = (n: DiagramNode) => ({ x: PAD + n.col * (NW + CG), y: PAD + n.row * (NH + RG) });
+const byId = new Map(diagram.nodes.map((n) => [n.id, n]));
+
+// wrap a label into at most two lines
+const wrap = (text: string, max = 17): string[] => {
+  const words = text.split(' ');
+  const lines: string[] = [];
+  let line = '';
+  for (const w of words) {
+    if (line && (line + ' ' + w).length > max) {
+      lines.push(line);
+      line = w;
+    } else line = line ? line + ' ' + w : w;
+  }
+  lines.push(line);
+  return lines.length <= 2 ? lines : [lines[0], lines.slice(1).join(' ')];
+};
+
+// elbow edges into the same column: edges from different sources get their own vertical line,
+// edges from the same source share one (a fan-out), so lines never look joined by accident
+const lanes = new Map<number, string[]>();
+diagram.edges.forEach((e) => {
+  const a = byId.get(e.from)!;
+  const b = byId.get(e.to)!;
+  if (b.col > a.col && a.row !== b.row) {
+    const list = lanes.get(b.col) ?? [];
+    if (!list.includes(e.from)) list.push(e.from);
+    lanes.set(b.col, list);
+  }
+});
+
+const edges = diagram.edges.map((e) => {
+  const a = byId.get(e.from)!;
+  const b = byId.get(e.to)!;
+  const pa = pos(a);
+  const pb = pos(b);
+  const label = e.label?.[lang];
+  let d = '';
+  let lx = 0;
+  let ly = 0;
+  if (b.col === a.col) {
+    // vertical, inside a column
+    const x = pa.x + NW / 2;
+    const down = b.row > a.row;
+    const y1 = down ? pa.y + NH : pa.y;
+    const y2 = down ? pb.y - 2 : pb.y + NH + 2;
+    d = `M${x} ${y1} V${y2}`;
+    lx = x;
+    ly = (y1 + y2) / 2;
+  } else {
+    const sx = pa.x + NW;
+    const sy = pa.y + NH / 2;
+    const tx = pb.x - 2;
+    const ty = pb.y + NH / 2;
+    if (sy === ty) {
+      d = `M${sx} ${sy} H${tx}`;
+      lx = (sx + tx) / 2;
+      ly = sy;
+    } else {
+      const lane = lanes.get(b.col)!;
+      const ex = pb.x - CG / 2 + (lane.indexOf(e.from) - (lane.length - 1) / 2) * 9;
+      d = `M${sx} ${sy} H${ex} V${ty} H${tx}`;
+      lx = ex;
+      ly = (sy + ty) / 2;
+    }
+  }
+  return { d, label, lx, ly, from: a.label[lang], to: b.label[lang] };
+});
+
+const nodes = diagram.nodes.map((n) => {
+  const { x, y } = pos(n);
+  return { ...n, x, y, lines: wrap(n.label[lang]) };
+});
+const pill = (text: string) => Math.round(text.length * 5.5 + 12);
+---
+
+<figure class="arch">
+  <div class="arch__scroll">
+    <svg
+      viewBox={`0 0 ${W} ${H}`}
+      width="100%"
+      style={`max-width:${W}px;min-width:${Math.min(W, 560)}px`}
+      role="img"
+      aria-labelledby={`arch-${uid}-t`}
+    >
+      <title id={`arch-${uid}-t`}>{title}</title>
+      <defs>
+        <marker id={`arrow-${uid}`} markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+          <path d="M0 0.8 L8.4 4.5 L0 8.2 Z" class="arch__head"></path>
+        </marker>
+      </defs>
+
+      {edges.map((e) => <path class="arch__edge" d={e.d} marker-end={`url(#arrow-${uid})`}></path>)}
+      {
+        edges.map(
+          (e) =>
+            e.label && (
+              <g class="arch__pill" transform={`translate(${e.lx} ${e.ly})`}>
+                <rect x={-pill(e.label) / 2} y="-8" width={pill(e.label)} height="16" rx="8"></rect>
+                <text y="3.6" text-anchor="middle">{e.label}</text>
+              </g>
+            ),
+        )
+      }
+
+      {
+        nodes.map((n) => (
+          <g class:list={['arch__node', `arch__node--${n.kind}`, { 'arch__node--hero': n.hero }]}>
+            {n.kind === 'data' ? (
+              <>
+                <path d={`M${n.x} ${n.y + 6} a${NW / 2} 6 0 0 1 ${NW} 0 v${NH - 12} a${NW / 2} 6 0 0 1 -${NW} 0 z`}></path>
+                <path class="arch__lip" d={`M${n.x} ${n.y + 6} a${NW / 2} 6 0 0 0 ${NW} 0`}></path>
+              </>
+            ) : (
+              <rect x={n.x} y={n.y} width={NW} height={NH} rx={n.kind === 'actor' ? NH / 2 : 7}></rect>
+            )}
+            {n.lines.map((line, i) => (
+              <text x={n.x + NW / 2} y={n.y + NH / 2 + (n.lines.length === 1 ? 4.2 : i === 0 ? -3.5 : 10.5) + (n.kind === 'data' ? 3 : 0)} text-anchor="middle">
+                {line}
+              </text>
+            ))}
+          </g>
+        ))
+      }
+    </svg>
+  </div>
+  <p class="arch__hint muted">{hint}</p>
+  <figcaption class="arch__legend muted">{legend}</figcaption>
+  <ul class="sr-only">
+    {edges.map((e) => <li>{e.from} → {e.to}{e.label ? `: ${e.label}` : ''}</li>)}
+  </ul>
+</figure>
+
+<style>
+  .arch {
+    margin: 0;
+    display: grid;
+    gap: 0.5rem;
+  }
+  .arch__scroll {
+    overflow-x: auto;
+    padding: 0.25rem;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--surface);
+  }
+  svg {
+    display: block;
+    margin: 0 auto;
+  }
+  .arch__edge {
+    fill: none;
+    stroke: var(--ink-2);
+    stroke-width: 1.4;
+    stroke-linejoin: round;
+  }
+  .arch__head {
+    fill: var(--ink-2);
+  }
+  .arch__pill rect {
+    fill: var(--surface);
+  }
+  .arch__pill text {
+    fill: var(--ink-2);
+    font-family: var(--font);
+    font-size: 10.5px;
+  }
+  .arch__node rect,
+  .arch__node path {
+    fill: var(--bg);
+    stroke: var(--ink);
+    stroke-width: 1.5;
+  }
+  .arch__node text {
+    fill: var(--ink);
+    font-family: var(--font);
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .arch__node--actor rect {
+    stroke: var(--ink-2);
+  }
+  .arch__node--data path {
+    stroke: var(--ink-2);
+  }
+  .arch__node .arch__lip {
+    fill: none;
+  }
+  .arch__node--ext rect {
+    stroke: var(--ink-2);
+    stroke-dasharray: 4 3;
+  }
+  /* the delivered piece */
+  .arch__node--hero rect,
+  .arch__node--hero path {
+    stroke: var(--accent);
+    stroke-width: 2.6;
+  }
+  .arch__legend {
+    font-size: 0.78rem;
+    line-height: 1.5;
+  }
+  .arch__hint {
+    display: none;
+    font-size: 0.78rem;
+  }
+  @media (max-width: 760px) {
+    .arch__hint {
+      display: block;
+    }
+  }
+</style>

@@ -1,0 +1,7 @@
+---
+import CareerPage from '../components/CareerPage.astro';
+import { hasPortfolio } from '../site.config';
+if (!hasPortfolio) return Astro.redirect('/');
+---
+
+<CareerPage lang="en" />

@@ -1,0 +1,216 @@
+---
+import { content, routes, type Lang, type PageKey } from '../i18n/content';
+import { site, hasPortfolio, hasStudies } from '../site.config';
+interface Props {
+  lang: Lang;
+  page: PageKey;
+}
+const { lang, page } = Astro.props;
+const t = content[lang];
+const r = routes[lang];
+// 'roadmap' mode has a single page, so there is no menu at all.
+const links: { key: PageKey; href: string; label: string; soon?: boolean }[] = hasPortfolio
+  ? [
+      { key: 'home', href: r.home, label: t.ui.nav.home },
+      { key: 'career', href: r.career, label: t.ui.nav.career },
+      ...(hasStudies ? [{ key: 'studies' as PageKey, href: r.studies, label: t.ui.nav.studies }] : []),
+      { key: 'lab', href: r.lab, label: t.ui.nav.lab, soon: true },
+    ]
+  : [];
+---
+
+<header class="site-header">
+  <div class="wrap bar">
+    <a class="mark" href={r.home}>{site.name}</a>
+
+    <nav class="nav" aria-label="Main">
+      {
+        links.map((l) => (
+          <a href={l.href} aria-current={l.key === page ? 'page' : undefined}>
+            {l.label}
+            {l.soon && <sup>{t.ui.soon}</sup>}
+          </a>
+        ))
+      }
+    </nav>
+
+    <div class="controls">
+      <nav class="lang" aria-label={t.ui.langLabel}>
+        <a href={routes.en[page]} data-lang="en" hreflang="en" lang="en" aria-current={lang === 'en' ? 'true' : undefined} title="English">
+          <svg viewBox="0 0 30 20" aria-hidden="true">
+            <rect width="30" height="20" fill="#B22234"></rect>
+            <g fill="#fff">
+              <rect y="1.54" width="30" height="1.54"></rect><rect y="4.62" width="30" height="1.54"></rect><rect y="7.69" width="30" height="1.54"></rect><rect y="10.77" width="30" height="1.54"></rect><rect y="13.85" width="30" height="1.54"></rect><rect y="16.92" width="30" height="1.54"></rect>
+            </g>
+            <rect width="13" height="10.77" fill="#3C3B6E"></rect>
+            <g fill="#fff">
+              <circle cx="2.2" cy="2" r=".6"></circle><circle cx="5.2" cy="2" r=".6"></circle><circle cx="8.2" cy="2" r=".6"></circle><circle cx="11.2" cy="2" r=".6"></circle>
+              <circle cx="3.7" cy="4.2" r=".6"></circle><circle cx="6.7" cy="4.2" r=".6"></circle><circle cx="9.7" cy="4.2" r=".6"></circle>
+              <circle cx="2.2" cy="6.4" r=".6"></circle><circle cx="5.2" cy="6.4" r=".6"></circle><circle cx="8.2" cy="6.4" r=".6"></circle><circle cx="11.2" cy="6.4" r=".6"></circle>
+              <circle cx="3.7" cy="8.6" r=".6"></circle><circle cx="6.7" cy="8.6" r=".6"></circle><circle cx="9.7" cy="8.6" r=".6"></circle>
+            </g>
+          </svg>
+          <span>EN</span>
+        </a>
+        <a href={routes.pt[page]} data-lang="pt" hreflang="pt-BR" lang="pt-BR" aria-current={lang === 'pt' ? 'true' : undefined} title="Português (Brasil)">
+          <svg viewBox="0 0 30 20" aria-hidden="true">
+            <rect width="30" height="20" fill="#009C3B"></rect>
+            <path d="M15 2.2 27.4 10 15 17.8 2.6 10Z" fill="#FFDF00"></path>
+            <circle cx="15" cy="10" r="4.4" fill="#002776"></circle>
+            <path d="M10.7 9.1c2.9-.5 6.1.2 8.6 1.9" stroke="#fff" stroke-width=".7" fill="none"></path>
+          </svg>
+          <span>PT</span>
+        </a>
+      </nav>
+
+      {
+        site.themeToggle && (
+          <button class="theme" type="button" data-theme-toggle data-to-dark={t.ui.themeToDark} data-to-light={t.ui.themeToLight} aria-label={t.ui.themeToDark}>
+            <span class="theme__disc" aria-hidden="true" />
+          </button>
+        )
+      }
+    </div>
+  </div>
+</header>
+
+<style>
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: color-mix(in srgb, var(--bg) 78%, transparent);
+    backdrop-filter: blur(16px) saturate(1.2);
+    -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  }
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: clamp(1rem, 3vw, 3rem);
+    min-height: 72px;
+  }
+  .mark {
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .nav {
+    display: flex;
+    gap: clamp(0.5rem, 2vw, 1.75rem);
+    margin-left: auto;
+  }
+  .nav a {
+    position: relative;
+    padding: 0.6rem 0;
+    text-decoration: none;
+    color: var(--ink-2);
+    transition: color 0.3s var(--ease);
+  }
+  .nav a:hover,
+  .nav a[aria-current='page'] {
+    color: var(--ink);
+  }
+  .nav a[aria-current='page']::before {
+    content: '';
+    position: absolute;
+    left: -0.8rem;
+    top: 50%;
+    width: 5px;
+    height: 5px;
+    margin-top: -2.5px;
+    border-radius: 50%;
+    background: var(--ink);
+  }
+  .nav sup {
+    margin-left: 0.25rem;
+    font-size: 0.68rem;
+    color: var(--ink-2);
+  }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .lang {
+    display: flex;
+    gap: 0.15rem;
+  }
+  .lang a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 40px;
+    padding: 0 0.55rem;
+    border-radius: 999px;
+    text-decoration: none;
+    font-size: var(--step--1);
+    color: var(--ink-2);
+    transition: background-color 0.3s var(--ease), color 0.3s var(--ease);
+  }
+  .lang svg {
+    width: 18px;
+    height: 12px;
+    border-radius: 2px;
+    filter: grayscale(1);
+    opacity: 0.6;
+    transition: filter 0.4s var(--ease), opacity 0.4s var(--ease);
+  }
+  .lang a:hover svg,
+  .lang a[aria-current] svg {
+    filter: none;
+    opacity: 1;
+  }
+  .lang a[aria-current] {
+    color: var(--ink);
+    background: var(--surface);
+  }
+  .theme {
+    display: inline-grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+  }
+  /* a half-filled disc: the light/dark split itself */
+  .theme__disc {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 1.5px solid var(--ink);
+    background: linear-gradient(90deg, var(--ink) 50%, transparent 50%);
+    transition: transform 0.7s var(--ease);
+  }
+  :global([data-theme='dark']) .theme__disc {
+    transform: rotate(180deg);
+  }
+  .theme:hover .theme__disc {
+    transform: rotate(90deg);
+  }
+  :global([data-theme='dark']) .theme:hover .theme__disc {
+    transform: rotate(270deg);
+  }
+
+  @media (max-width: 720px) {
+    .bar {
+      flex-wrap: wrap;
+      row-gap: 0;
+      padding-top: 0.5rem;
+    }
+    .nav {
+      order: 3;
+      width: 100%;
+      margin-left: 0.8rem;
+      gap: 1.5rem;
+    }
+    .controls {
+      margin-left: auto;
+    }
+    .lang span {
+      display: none;
+    }
+  }
+</style>

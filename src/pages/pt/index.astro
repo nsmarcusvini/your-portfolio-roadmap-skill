@@ -1,0 +1,7 @@
+---
+import HomePage from '../../components/HomePage.astro';
+import StudiesPage from '../../components/StudiesPage.astro';
+import { hasPortfolio } from '../../site.config';
+---
+
+{hasPortfolio ? <HomePage lang="pt" /> : <StudiesPage lang="pt" />}

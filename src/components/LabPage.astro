@@ -1,0 +1,108 @@
+---
+// Placeholder home for upcoming SaaS, ideas and stories. Each item's name
+// inks in on scroll like the rest of the site. Replace the copy in
+// src/i18n/content.ts when the real content exists.
+import Base from '../layouts/Base.astro';
+import Ink from './Ink.astro';
+import { content, type Lang } from '../i18n/content';
+import { site } from '../site.config';
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = content[lang];
+const l = t.lab;
+const follow = site.links[site.followLink];
+---
+
+<Base lang={lang} page="lab" title={t.meta.labTitle}>
+  <section class="wrap lab" aria-labelledby="lab-title">
+    <h1 id="lab-title" class="display title">
+      <span class="mask"><span>{l.title}</span></span>
+    </h1>
+    <p class="lede muted">{l.lede}</p>
+
+    <ul class="items">
+      {
+        l.items.map((it) => (
+          <li class="item">
+            <Ink as="h2" text={it.name} class="display item__name" />
+            <div class="item__body" data-reveal>
+              <p class="item__text">{it.text}</p>
+              <p class="muted item__tba">{l.tba}</p>
+            </div>
+          </li>
+        ))
+      }
+    </ul>
+
+    {
+      follow && (
+        <a class="link link--solid follow" href={follow.href} target="_blank" rel="me noopener" data-reveal>
+          {l.follow} <span class="arrow" aria-hidden="true">↗</span>
+        </a>
+      )
+    }
+  </section>
+</Base>
+
+<style>
+  .lab {
+    padding-top: clamp(3rem, 9vw, 7rem);
+  }
+  .title {
+    font-size: var(--step-5);
+    margin-left: -0.06em;
+  }
+  .mask {
+    display: block;
+    overflow: hidden;
+    padding-bottom: 0.06em;
+  }
+  .mask > span {
+    display: block;
+    animation: rise 1.4s var(--ease) both;
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(105%);
+    }
+  }
+  .lede {
+    margin-top: 1.5rem;
+    font-size: var(--step-1);
+    max-width: 44ch;
+  }
+  .items {
+    margin-top: var(--section);
+    border-top: 1px solid var(--line);
+  }
+  .item {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+    gap: 1rem 3rem;
+    align-items: end;
+    padding-block: clamp(2.5rem, 7vw, 5rem);
+    border-bottom: 1px solid var(--line);
+  }
+  .item :global(.item__name) {
+    font-size: var(--step-4);
+    font-weight: 200;
+  }
+  .item__text {
+    font-size: var(--step-1);
+    line-height: 1.5;
+  }
+  .item__tba {
+    margin-top: 0.5rem;
+    font-size: var(--step--1);
+  }
+  .follow {
+    margin-top: clamp(3rem, 7vw, 5rem);
+  }
+  @media (max-width: 760px) {
+    .item {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

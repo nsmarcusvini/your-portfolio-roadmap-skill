@@ -1,0 +1,8 @@
+---
+// 'portfolio' mode has no Studies page; 'roadmap' mode serves it at /.
+import StudiesPage from '../components/StudiesPage.astro';
+import { site } from '../site.config';
+if (site.mode !== 'both') return Astro.redirect('/');
+---
+
+<StudiesPage lang="en" />

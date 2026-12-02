@@ -1,0 +1,84 @@
+---
+import { content, type Lang } from '../i18n/content';
+import { site } from '../site.config';
+interface Props {
+  lang: Lang;
+}
+const t = content[Astro.props.lang];
+const [mailUser, mailHost] = site.email ? site.email.split('@') : ['', ''];
+---
+
+<section class="contact section wrap" aria-labelledby="contact-title">
+  <h2 id="contact-title" class="kicker" data-reveal><strong>{t.contactBlock.title}</strong></h2>
+  <p class="contact__text muted" data-reveal>{t.contactBlock.text}</p>
+  {
+    site.email && (
+      <a class="contact__mail display" href={`mailto:${site.email}`} data-reveal style="--d:1">
+        <span>{mailUser}</span>
+        <span class="contact__at">@{mailHost}</span>
+      </a>
+    )
+  }
+  <div class="contact__actions" data-reveal style="--d:2">
+    {
+      site.email && (
+        <a class="link link--solid" href={`mailto:${site.email}`}>
+          {t.cta.email} <span class="arrow" aria-hidden="true">↗</span>
+        </a>
+      )
+    }
+    {
+      site.links.map((l) => (
+        <a class="link" href={l.href} target="_blank" rel="me noopener">
+          {l.label} <span class="arrow" aria-hidden="true">↗</span>
+        </a>
+      ))
+    }
+  </div>
+</section>
+
+<style>
+  .contact__text {
+    font-size: var(--step-1);
+    max-width: 44ch;
+  }
+  .contact__mail {
+    position: relative;
+    display: block;
+    width: fit-content;
+    margin-block: clamp(2rem, 5vw, 3.5rem);
+    font-size: clamp(2rem, 0.4rem + 6.4vw, 7.5rem);
+    text-decoration: none;
+  }
+  .contact__mail span {
+    display: inline-block;
+  }
+  .contact__at {
+    color: var(--ink-2);
+    transition: color 0.6s var(--ease);
+  }
+  .contact__mail::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -0.08em;
+    height: 2px;
+    background: var(--accent);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.9s var(--ease);
+  }
+  .contact__mail:hover::after {
+    transform: scaleX(1);
+  }
+  .contact__mail:hover .contact__at {
+    color: var(--ink);
+  }
+  .contact__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 2rem;
+  }
+</style>

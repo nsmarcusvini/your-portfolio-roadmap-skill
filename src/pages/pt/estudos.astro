@@ -1,0 +1,7 @@
+---
+import StudiesPage from '../../components/StudiesPage.astro';
+import { site } from '../../site.config';
+if (site.mode !== 'both') return Astro.redirect('/pt/');
+---
+
+<StudiesPage lang="pt" />

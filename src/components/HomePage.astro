@@ -1,0 +1,392 @@
+---
+import { Image } from 'astro:assets';
+import photo from '../assets/photo.jpg';
+import Base from '../layouts/Base.astro';
+import Ink from './Ink.astro';
+import Contact from './Contact.astro';
+import { content, routes, firstYear, type Lang } from '../i18n/content';
+import { site } from '../site.config';
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = content[lang];
+const career = routes[lang].career;
+---
+
+<Base lang={lang} page="home" title={t.meta.title}>
+  <section class="hero wrap" aria-labelledby="name">
+    <p class="hero__meta">
+      <span class="dot" aria-hidden="true"></span>
+      <span>{t.location}</span>
+      <span class="muted"><time data-clock>--:--</time> {t.ui.localTime}</span>
+    </p>
+
+    <h1 id="name" class="name display">
+      <span class="mask"><span>{t.name[0]}</span></span>
+      <span class="mask"><span>{t.name[1]}</span></span>
+    </h1>
+
+    <figure class="portrait">
+      <Image
+        src={photo}
+        alt={t.photoAlt}
+        widths={[360, 640]}
+        sizes="(max-width: 860px) 70vw, 28vw"
+        loading="eager"
+        fetchpriority="high"
+      />
+    </figure>
+
+    <div class="hero__foot">
+      <p class="role">
+        {t.role}
+        <span class="muted">{t.focus}</span>
+      </p>
+      <div class="hero__cta">
+        {site.email && <a class="link link--solid" href={`mailto:${site.email}`}>{t.cta.email}</a>}
+        <a class="link" href={career}>{t.cta.career} <span class="arrow" aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section wrap statement" aria-label={t.career.summaryTitle}>
+    <Ink text={t.intro} class="statement__text" />
+  </section>
+
+  <section class="section wrap" aria-labelledby="results-title">
+    <h2 id="results-title" class="kicker" data-reveal><strong>{t.results.title}</strong></h2>
+    <ul class="results">
+      {
+        t.results.items.map((r, i) => (
+          <li class="result" data-reveal style={`--d:${i % 2}`}>
+            <p class="result__value display">{r.value}</p>
+            <p class="result__label">{r.label}</p>
+            <p class="result__source muted">{r.source}</p>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <section class="section wrap" aria-labelledby="exp-title">
+    <h2 id="exp-title" class="kicker" data-reveal>
+      <strong>{t.experience.title}</strong>
+      <span>{firstYear()} – {new Date().getFullYear()}</span>
+    </h2>
+    <ol class="exp">
+      {
+        t.roles.map((r, i) => (
+          <li data-reveal style={`--d:${i}`}>
+            <a class="exp__row" href={`${career}#${r.id}`}>
+              <span class="exp__period muted">{r.period}</span>
+              <span class="exp__title">{r.title}</span>
+              <span class="exp__company muted">{r.company}</span>
+              <span class="arrow exp__arrow" aria-hidden="true">→</span>
+            </a>
+          </li>
+        ))
+      }
+    </ol>
+    <a class="link exp__all" href={career} data-reveal>
+      {t.experience.all} <span class="arrow" aria-hidden="true">→</span>
+    </a>
+  </section>
+
+  <section class="section wrap" aria-labelledby="stack-title">
+    <h2 id="stack-title" class="kicker" data-reveal><strong>{t.stack.title}</strong></h2>
+    <dl class="stack">
+      {
+        t.stack.groups.map((g) => (
+          <div class="stack__row" data-reveal>
+            <dt class="muted">{g.name}</dt>
+            <dd>{g.items.join(', ')}</dd>
+          </div>
+        ))
+      }
+    </dl>
+
+    <div class="creds">
+      <div data-reveal>
+        <h3 class="muted">{t.credentials.title}</h3>
+        <ul>
+          {t.credentials.items.map((c) => <li>{c}</li>)}
+        </ul>
+      </div>
+      <div data-reveal style="--d:1">
+        <h3 class="muted">{t.credentials.languagesTitle}</h3>
+        <p>{t.credentials.languages}</p>
+      </div>
+    </div>
+  </section>
+
+  <Contact lang={lang} />
+</Base>
+
+<style>
+  /* hero ------------------------------------------------------------------ */
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 0.36fr);
+    grid-template-areas:
+      'meta meta'
+      'name photo'
+      'foot photo';
+    column-gap: clamp(2rem, 5vw, 5rem);
+    min-height: calc(100svh - 72px);
+    padding-top: clamp(2rem, 5vw, 4rem);
+    padding-bottom: clamp(2rem, 5vw, 3.5rem);
+    align-content: space-between;
+  }
+  .hero__meta {
+    grid-area: meta;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.25rem;
+    font-size: var(--step--1);
+    margin-bottom: clamp(2.5rem, 7vw, 5rem);
+  }
+  .name {
+    grid-area: name;
+    display: grid;
+    font-size: var(--step-5);
+    margin-left: -0.06em;
+  }
+  .mask {
+    display: block;
+    overflow: hidden;
+    padding-bottom: 0.06em;
+  }
+  .mask > span {
+    display: block;
+    animation: rise 1.4s var(--ease) both;
+  }
+  .mask + .mask > span {
+    animation-delay: 0.12s;
+    color: var(--ink-2);
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(105%);
+    }
+  }
+  .portrait {
+    grid-area: photo;
+    align-self: start;
+    aspect-ratio: 4 / 5;
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--surface);
+    animation: focusIn 1.6s var(--ease) 0.2s both;
+  }
+  .portrait :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 40%;
+    transition: transform 1.6s var(--ease);
+  }
+  .portrait:hover :global(img) {
+    transform: scale(1.035);
+  }
+  @keyframes focusIn {
+    from {
+      opacity: 0;
+      filter: blur(14px);
+      transform: scale(1.04);
+    }
+  }
+  .hero__foot {
+    grid-area: foot;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1.5rem 3rem;
+    margin-top: clamp(2rem, 5vw, 4rem);
+    animation: fade 1.2s var(--ease) 0.5s both;
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+  .role {
+    display: grid;
+    font-size: var(--step-2);
+    font-weight: 400;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+  .role .muted {
+    font-size: var(--step-1);
+    letter-spacing: -0.01em;
+  }
+  .hero__cta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.75rem;
+  }
+
+  /* statement ------------------------------------------------------------- */
+  .statement :global(.statement__text) {
+    max-width: 32ch;
+    font-size: clamp(1.4rem, 0.9rem + 1.9vw, 2.6rem);
+    font-weight: 300;
+    line-height: 1.2;
+    letter-spacing: -0.03em;
+  }
+
+  /* results --------------------------------------------------------------- */
+  .results {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: clamp(2rem, 6vw, 6rem);
+  }
+  .result {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-areas:
+      'value value'
+      'label source';
+    gap: 0.75rem 1.5rem;
+    padding-block: 2rem 2.25rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .result__value {
+    grid-area: value;
+    font-size: var(--step-4);
+    font-weight: 200;
+  }
+  .result__label {
+    grid-area: label;
+    font-size: var(--step-1);
+    max-width: 26ch;
+    line-height: 1.4;
+  }
+  .result__source {
+    grid-area: source;
+    justify-self: end;
+    align-self: end;
+    font-size: var(--step--1);
+  }
+
+  /* experience ------------------------------------------------------------ */
+  .exp li {
+    border-bottom: 1px solid var(--line);
+  }
+  .exp__row {
+    display: grid;
+    grid-template-columns: minmax(10rem, 0.8fr) minmax(0, 1.4fr) minmax(0, 1fr) 2rem;
+    align-items: baseline;
+    gap: 0.5rem 2rem;
+    padding-block: clamp(1.25rem, 2.5vw, 1.9rem);
+    text-decoration: none;
+    transition: padding 0.7s var(--ease);
+  }
+  .exp__title {
+    font-size: var(--step-2);
+    font-weight: 300;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+  }
+  .exp__arrow {
+    justify-self: end;
+    color: var(--ink-2);
+  }
+  .exp__row:hover {
+    padding-left: 1rem;
+  }
+  .exp__row:hover .exp__arrow {
+    transform: translateX(4px);
+    color: var(--ink);
+  }
+  .exp__row:hover .exp__period,
+  .exp__row:hover .exp__company {
+    color: var(--ink);
+  }
+  .exp__period,
+  .exp__company {
+    transition: color 0.4s var(--ease);
+  }
+  .exp__all {
+    margin-top: 2rem;
+  }
+
+  /* stack ----------------------------------------------------------------- */
+  .stack__row {
+    display: grid;
+    grid-template-columns: minmax(10rem, 0.5fr) minmax(0, 1.5fr);
+    gap: 0.5rem 2rem;
+    padding-block: 1.4rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .stack dd {
+    font-size: var(--step-1);
+    font-weight: 300;
+    line-height: 1.5;
+    max-width: 60ch;
+  }
+  .creds {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2rem;
+    margin-top: clamp(3rem, 7vw, 5rem);
+  }
+  .creds h3 {
+    font-size: var(--step--1);
+    margin-bottom: 0.75rem;
+  }
+  .creds li + li {
+    margin-top: 0.35rem;
+  }
+
+  /* responsive ------------------------------------------------------------ */
+  @media (max-width: 960px) {
+    .results {
+      grid-template-columns: 1fr;
+    }
+    .exp__row {
+      grid-template-columns: 1fr 2rem;
+      gap: 0.2rem 1rem;
+    }
+    .exp__period {
+      grid-column: 1;
+      font-size: var(--step--1);
+    }
+    .exp__title,
+    .exp__company {
+      grid-column: 1;
+    }
+    .exp__arrow {
+      grid-column: 2;
+      grid-row: 1 / 4;
+      align-self: center;
+    }
+  }
+  @media (max-width: 760px) {
+    .hero {
+      grid-template-columns: 1fr;
+      grid-template-areas:
+        'meta'
+        'name'
+        'photo'
+        'foot';
+      min-height: 0;
+    }
+    .name {
+      font-size: clamp(4rem, 21vw, 6.5rem);
+    }
+    .portrait {
+      width: min(78%, 340px);
+      margin-top: 2rem;
+      justify-self: end;
+    }
+    .stack__row,
+    .creds {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
