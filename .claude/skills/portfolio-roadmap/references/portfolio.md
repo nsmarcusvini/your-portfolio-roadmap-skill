@@ -2,7 +2,7 @@
 
 ## Ler o CV
 
-- **PDF:** leia o arquivo direto com a ferramenta de leitura.
+- **PDF:** leia o arquivo direto, se a sua ferramenta abrir PDF. Se não abrir, use um extrator de texto que já esteja instalado (por exemplo `pdftotext`); se não houver, peça a versão em DOCX ou que a pessoa cole o texto do CV na conversa. Nunca monte o inventário a partir de um arquivo que você não conseguiu ler.
 - **DOCX:** um `.docx` é um zip. Extraia o texto sem instalar nada:
   - Windows (PowerShell):
     ```powershell
@@ -10,7 +10,7 @@
     ```
     e leia `$env:TEMP\cv-docx\word\document.xml` (o texto está nas tags `<w:t>`).
   - macOS / Linux: `unzip -p cv.docx word/document.xml | sed -e 's/<\/w:p>/\n/g; s/<[^>]*>//g'`
-  - Se ficar ilegível, peça um PDF exportado do Word.
+  - Se ficar ilegível, peça um PDF exportado do Word ou o texto colado na conversa.
 - Se existir CV nos dois idiomas, cada idioma do site copia o seu. Se só existir em um, traduza o outro com fidelidade (sem enfeitar) e avise que a tradução precisa da revisão da pessoa.
 - Não invente nada que não está no CV. Resultado sem número fica sem número.
 
@@ -81,4 +81,4 @@ O processo é o da skill `sites-incriveis` (use-a se estiver instalada), resumid
 
 ## Conferir
 
-`npm run build`, depois `npm run dev` e olhe `/`, `/career/`, `/studies/`, `/lab/` e as versões `/pt/`, nos dois temas e com largura de 375 px. Use o navegador da sessão, se houver, para tirar prints e conferir contraste e foco.
+`npm run build`, depois `npm run dev` e olhe `/`, `/career/`, `/studies/`, `/lab/` e as versões `/pt/`, nos dois temas e com largura de 375 px. Se você tiver como controlar um navegador, use-o para tirar prints e conferir contraste e foco. Se não tiver, calcule o contraste a partir das cores do `global.css`, confira o foco no CSS e peça à pessoa que abra as páginas e mande prints.

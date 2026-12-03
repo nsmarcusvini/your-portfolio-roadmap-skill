@@ -1,6 +1,6 @@
-# Seu portfólio e seu roadmap de estudos, com o Claude Code
+# Seu portfólio e seu roadmap de estudos, com Claude Code, Cursor ou GitHub Copilot
 
-Um template de site pessoal em [Astro](https://astro.build) com uma **skill do Claude Code** que monta, conversando com você, o seu **portfólio**, o seu **roadmap de estudos**, ou **os dois**.
+Um template de site pessoal em [Astro](https://astro.build) com uma **skill** (no formato aberto [Agent Skills](https://agentskills.io)) que monta, conversando com você, o seu **portfólio**, o seu **roadmap de estudos**, ou **os dois**.
 
 - **Portfólio bilíngue** (inglês na raiz, português em `/pt/`) com Home, Carreira, Estudos e Lab. A skill lê o seu CV, pede a sua foto, pergunta paleta de cores, estilo e tema claro ou escuro, propõe direções de arte e constrói o site com o seu conteúdo, sem inventar nada.
 - **Roadmap de estudos** no estilo [roadmap.sh](https://roadmap.sh): fases de fundamentos, projetos práticos encadeados (cada um parte de uma dor real, mede o antes e o depois e termina em algo público), uma referência verificada por tópico, certificações à parte e um bonequinho que anda na trilha conforme você avança. Trilhas de partida: IA, backend, frontend, DevOps/SRE, plataforma, MLOps, dados, ou uma combinação.
@@ -8,12 +8,14 @@ Um template de site pessoal em [Astro](https://astro.build) com uma **skill do C
 
 O repositório já vem com uma pessoa fictícia (Alex Exemplo, dev frontend) para você ver tudo funcionando antes de trocar pelos seus dados.
 
+A skill fica em `.claude/skills/`, pasta que o Claude Code, o [Cursor](https://cursor.com/docs/skills) e o [GitHub Copilot](https://docs.github.com/en/copilot/concepts/customizations/agent-skills) leem, segundo a documentação de cada um. **Foi testada só com o Claude**; no Cursor e no Copilot a compatibilidade ainda não foi testada na prática.
+
 ## Passo a passo
 
 ### 1. O que você precisa
 
 - [Node.js](https://nodejs.org) 22.23.4 ou mais novo (o Astro exige; a versão LTS atual serve) e [Git](https://git-scm.com).
-- [Claude Code](https://claude.com/claude-code) instalado (terminal, app desktop ou extensão do VS Code).
+- Uma destas ferramentas: [Claude Code](https://claude.com/claude-code), [Cursor](https://cursor.com) ou [GitHub Copilot](https://github.com/features/copilot).
 
 ### 2. Clonar e instalar
 
@@ -31,15 +33,25 @@ npm run dev
 
 Abra http://localhost:4321 (e http://localhost:4321/studies/ para o roadmap).
 
-### 4. Abrir no Claude Code e chamar a skill
+### 4. Abrir o projeto na sua ferramenta e chamar a skill
 
-Dentro da pasta do projeto, abra o Claude Code (`claude` no terminal, ou abra a pasta no app) e digite:
+**Claude Code:** dentro da pasta do projeto, abra o Claude Code (`claude` no terminal, ou abra a pasta no app) e digite:
 
-```
+```text
 /portfolio-roadmap
 ```
 
-Também funciona pedir com as suas palavras: "monta meu portfólio", "quero um roadmap de backend".
+**Cursor:** abra a pasta do projeto, vá ao chat do Agent, digite `/` e escolha `portfolio-roadmap`.
+
+**GitHub Copilot:** abra a pasta do projeto, use o modo agente (no editor ou no Copilot CLI) e escreva:
+
+```text
+Use a skill /portfolio-roadmap.
+```
+
+O suporte a skills depende da versão do editor e da extensão. Se a skill não aparecer, peça assim mesmo: o arquivo `AGENTS.md` na raiz manda o agente ler a skill. Você também pode apontar o arquivo: "siga `.claude/skills/portfolio-roadmap/SKILL.md`".
+
+Nas três ferramentas, também funciona pedir com as suas palavras: "monta meu portfólio", "quero um roadmap de backend".
 
 ### 5. Responder as perguntas
 
@@ -101,7 +113,7 @@ Em resumo (a skill guia passo a passo; detalhes em `.claude/skills/portfolio-roa
 | --- | --- | --- |
 | Este template e a skill | sim | grátis |
 | Node.js, Git, Astro e as bibliotecas | sim | grátis |
-| Claude Code | sim, para usar a skill | **pago**: precisa de um plano pago do Claude ou de créditos na API da Anthropic (veja os planos atuais em [claude.com/pricing](https://claude.com/pricing)) |
+| Claude Code, Cursor **ou** GitHub Copilot | sim, uma delas, para usar a skill | cada uma tem os seus planos. O Claude Code precisa de um plano pago do Claude ou de créditos na API da Anthropic ([planos](https://claude.com/pricing)). Para as outras, veja os planos atuais do [Cursor](https://cursor.com/pricing) e do [GitHub Copilot](https://github.com/features/copilot/plans) |
 | GitHub | para publicar | grátis |
 | Vercel | para publicar | grátis no plano Hobby, pensado para projetos pessoais (veja as regras de uso no site da Vercel) |
 | Domínio próprio (`seunome.com`) | não | pago, por ano, no registrador que você escolher; sem ele o site fica em `seu-projeto.vercel.app` |
@@ -127,6 +139,7 @@ Os ids de tópicos e entregáveis são as chaves do progresso salvo. Depois de `
 | Arquivo | O que é |
 | --- | --- |
 | `.claude/skills/portfolio-roadmap/` | A skill e as referências dela |
+| `AGENTS.md` | Aponta a skill para ferramentas ou versões que não a carregam sozinhas |
 | `src/site.config.ts` | Modo do site (portfólio, roadmap ou os dois), nome, contato, tema |
 | `src/i18n/content.ts` | Todos os textos, em inglês e português |
 | `src/data/studies.ts` | O roadmap |
@@ -141,12 +154,12 @@ Os ids de tópicos e entregáveis são as chaves do progresso salvo. Depois de `
 
 ## In English, briefly
 
-An Astro personal-site template plus a **Claude Code skill** that interviews you and builds your **bilingual portfolio** (EN at `/`, PT-BR at `/pt/`), your **study roadmap** (roadmap.sh-style phases, chained hands-on projects with a measured baseline and a public deliverable, one verified reference per topic), or both.
+An Astro personal-site template plus an **agent skill** that interviews you and builds your **bilingual portfolio** (EN at `/`, PT-BR at `/pt/`), your **study roadmap** (roadmap.sh-style phases, chained hands-on projects with a measured baseline and a public deliverable, one verified reference per topic), or both.
 
 1. `git clone …`, `cd`, `npm install`
-2. Open the folder in Claude Code and type `/portfolio-roadmap`
+2. Open the folder in your tool and call the skill: type `/portfolio-roadmap` in Claude Code; in Cursor, type `/` in the Agent chat and pick it; in GitHub Copilot agent mode or CLI, put `/portfolio-roadmap` in your prompt (support depends on the version; `AGENTS.md` is the fallback)
 3. Answer the questions (short rounds; it never invents CV content)
 4. `npm run dev` to preview, `npm run validate` to check the roadmap rules, `npm run build`
 5. Deploy on Vercel (free Hobby plan). Optional: track progress in a free Supabase project through a local-only admin (`/admin` under `npm run dev`). Never use the `service_role` key.
 
-Claude Code itself requires a paid Claude plan or Anthropic API credits; everything else can stay free.
+Per their docs, all three tools read `.claude/skills/`; it has only been tested with Claude so far. Each tool has its own plans (Claude Code requires a paid Claude plan or Anthropic API credits); everything else can stay free.

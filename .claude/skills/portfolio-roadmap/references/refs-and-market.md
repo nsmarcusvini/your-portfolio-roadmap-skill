@@ -23,7 +23,7 @@ Faz GET em cada URL seguindo redirecionamentos e exige HTTP 200 no fim. Vídeos 
 
 Alguns sites bloqueiam robôs (403) mas abrem no navegador. Nesse caso, troque por outra fonte em vez de deixar uma referência que o verificador não confirma.
 
-Páginas montadas por JavaScript (comum em sites de certificação) respondem 200 mas chegam vazias na ferramenta de fetch. Para ler o conteúdo, use o navegador da sessão, se houver; se não der para ler, não afirme o que a página diz.
+Páginas montadas por JavaScript (comum em sites de certificação) respondem 200 mas chegam vazias na ferramenta de fetch. Para ler o conteúdo, use um navegador, se você tiver como controlar um; se não tiver, peça à pessoa que cole o trecho da página. Se não der para ler de nenhum jeito, não afirme o que a página diz.
 
 ## Pesquisa de vagas (só se a pessoa quiser)
 

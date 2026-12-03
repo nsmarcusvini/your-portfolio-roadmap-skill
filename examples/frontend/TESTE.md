@@ -36,5 +36,6 @@ Este é o registro do teste que gerou o roadmap de exemplo (`src/data/studies.ts
 
 - **Uma sessão nova do Claude Code rodando a skill sozinha**, com uma pessoa de verdade respondendo em rodadas. É o próximo teste que vale fazer: clonar o repositório, abrir no Claude Code e chamar `/portfolio-roadmap`.
 - **O fluxo de portfólio com um CV real** (leitura de PDF e DOCX, briefing visual, direções de arte, restyle das páginas). O portfólio do Alex foi escrito à mão como exemplo, sem passar pela entrevista.
+- **A skill no Cursor e no GitHub Copilot.** A compatibilidade se apoia na documentação de cada um (os dois listam `.claude/skills/`); nada foi rodado neles.
 - **A pesquisa de vagas** (B3).
 - **O admin com Supabase.** O código e as migrations são os do portfólio de referência, sem mudança de lógica, mas não foram rodados contra um projeto Supabase novo.

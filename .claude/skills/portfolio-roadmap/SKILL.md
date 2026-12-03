@@ -32,7 +32,7 @@ Leia sob demanda, não tudo de uma vez:
 
 ## Regras que valem o tempo todo
 
-1. **Rodadas curtas.** No máximo 3 perguntas por vez. Pergunte, pare, espere. Use a ferramenta de perguntas com botões quando ela existir (2 a 4 opções); pergunta aberta (CV, referências, objetivo) vai em texto.
+1. **Rodadas curtas.** No máximo 3 perguntas por vez. Pergunte, pare, espere. Pergunta de escolha (2 a 4 opções): se a sua ferramenta tiver perguntas com opções clicáveis, use-as; se não tiver, numere as opções no texto e aceite o número como resposta. Pergunta aberta (CV, referências, objetivo) vai em texto.
 2. **Reaja antes de seguir.** Uma frase sobre o que a resposta muda ("então o foco é vaga júnior, não freela: a Home precisa abrir com stack e projetos").
 3. **Não pergunte o que já foi dito.** Se a pessoa já deu respostas no pedido (ou num arquivo de respostas), use-as e pergunte só o que falta. Se ela disser "decide você", decida, diga o que decidiu e siga.
 4. **O conteúdo da pessoa é sagrado.** Texto do CV entra literalmente: não melhore, não encurte, não arredonde número. Nunca invente cargo, resultado, métrica, certificação ou depoimento. Se faltar, pergunte ou deixe a seção de fora. Placeholder só se for visivelmente marcado ("foto pendente").
@@ -62,7 +62,7 @@ Depois siga o fluxo A, o B, ou os dois (nessa ordem quando forem os dois: o port
 
 ## Fluxo A: o portfólio
 
-Detalhes em `references/portfolio.md`. Se a skill `sites-incriveis` estiver instalada nesta sessão, siga também o processo dela para a parte visual; o que está abaixo é o mesmo espírito, resumido.
+Detalhes em `references/portfolio.md`. Se a skill `sites-incriveis` estiver disponível na sua ferramenta, siga também o processo dela para a parte visual; o que está abaixo é o mesmo espírito, resumido.
 
 **Portão:** não escreva código de interface antes de ter (a) o inventário de conteúdo confirmado, (b) o briefing confirmado e (c) uma direção de arte escolhida.
 
@@ -73,7 +73,7 @@ Detalhes em `references/portfolio.md`. Se a skill `sites-incriveis` estiver inst
 
 Pergunte também e-mail público, links (LinkedIn, GitHub, outros) e cidade. Se a pessoa não quiser o e-mail no site, `site.email = ''`.
 
-**A2. Inventário.** Leia o CV (PDF: leia direto; DOCX: veja `references/portfolio.md`). Monte e mostre o inventário: resumo, cargos (título, empresa, período, conquistas), formação, certificações, idiomas, habilidades, resultados com número. Pergunte o que entra, o que sai, e se existe texto que ela quer reescrever (quem reescreve é ela, você sugere).
+**A2. Inventário.** Leia o CV (como abrir PDF e DOCX: veja `references/portfolio.md`). Monte e mostre o inventário: resumo, cargos (título, empresa, período, conquistas), formação, certificações, idiomas, habilidades, resultados com número. Pergunte o que entra, o que sai, e se existe texto que ela quer reescrever (quem reescreve é ela, você sugere).
 
 **A3. Briefing visual**, em rodadas de até 3 perguntas:
 - referências: 2 ou 3 sites que ela acha bonitos (link), ou o que ela não quer parecer;
